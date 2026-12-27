@@ -2,7 +2,7 @@
 /**
  * Plugin Name: ورودک | ورود پیامکی
  * Description: ورود و عضویت یک‌مرحله‌ای با شماره ایران و اعتبارسنجی کاوه‌نگار
- * Version: 1.0.1
+ * Version: 1.1.0
  * Requires at least: 5.9
  * Requires PHP: 7.4
  */
@@ -19,6 +19,7 @@ add_filter('plugin_action_links_'.plugin_basename(__FILE__),function($actions){
 
 const DEFAULTS = [
     'enabled'=>0, 'signup'=>1, 'remember'=>0, 'key'=>'', 'template'=>'',
+    'method'=>'lookup', 'sender'=>'', 'sms_text'=>"کد ورود به {site}‎: {code}\nاعتبار کد {seconds} ثانیه",
     'ttl'=>120, 'delay'=>60, 'tries'=>5, 'phone_limit'=>5, 'ip_limit'=>20, 'daily'=>300,
     'title'=>'ورود یا عضویت', 'description'=>'شماره موبایل خود را وارد کنید تا کد تأیید برایتان پیامک شود.',
     'color'=>'#245aca', 'theme'=>'dark', 'terms'=>'', 'destination'=>'/',
@@ -30,9 +31,17 @@ function settings() {
     if (defined('VOROODAK_KAVENEGAR_KEY')) $s['key'] = VOROODAK_KAVENEGAR_KEY;
     return $s;
 }
+function sms_error($s) {
+    if (!$s['key']) return 'کلید کاوه‌نگار را وارد کنید.';
+    if ($s['method']==='direct') {
+        if (strpos($s['sms_text'],'{code}')===false) return 'متن پیامک باید شامل {code} باشد.';
+        if ($s['sender']!=='' && !preg_match('/^\+?[0-9]+$/D',$s['sender'])) return 'شماره خط فرستنده را بررسی کنید.';
+    } elseif (!$s['template']) return 'نام الگوی تأییدشده را وارد کنید.';
+    return '';
+}
 function ready() {
     $s = settings();
-    return $s['enabled'] && $s['key'] && $s['template'];
+    return $s['enabled'] && !sms_error($s);
 }
 function table() {
     global $wpdb;
@@ -106,9 +115,18 @@ function quota($name,$limit,$seconds) {
     return $count !== null && (int)$count <= $limit;
 }
 function deliver($phone,$code,$s) {
-    $res = wp_remote_post('https://api.kavenegar.com/v1/'.rawurlencode($s['key']).'/verify/lookup.json',[
-        'timeout'=>10,'redirection'=>0,
-        'body'=>['receptor'=>$phone,'template'=>$s['template'],'token'=>$code,'type'=>'sms']
+    if (sms_error($s)) return -2;
+    if ($s['method']==='direct') {
+        $path='/sms/send.json';
+        $text=strtr($s['sms_text'],['{code}'=>$code,'{site}'=>wp_specialchars_decode(get_bloginfo('name'),ENT_QUOTES),'{seconds}'=>(string)$s['ttl']]);
+        $params=['receptor'=>$phone,'message'=>$text];
+        if ($s['sender']!=='') $params['sender']=$s['sender'];
+    } else {
+        $path='/verify/lookup.json';
+        $params=['receptor'=>$phone,'template'=>$s['template'],'token'=>$code,'type'=>'sms'];
+    }
+    $res = wp_remote_post('https://api.kavenegar.com/v1/'.rawurlencode($s['key']).$path,[
+        'timeout'=>10,'redirection'=>0,'body'=>$params
     ]);
     if (is_wp_error($res)) return -1;
     $body = json_decode(wp_remote_retrieve_body($res),true);

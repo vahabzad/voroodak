@@ -34,5 +34,10 @@
 #vdk .bbl label{cursor:default}
 @media(max-width:1050px){#vdk .vd-layout{grid-template-columns:1fr}#vdk{padding:0 6px}#vdk .vd-layout section{padding:18px}#vdk .vd-preview{padding:10px}#vdk .bbl{padding:18px}}
 #vdk .vd-notices{color:#1d2327;line-height:normal}
+#vdk textarea{display:block;width:100%;margin:6px 0 12px;border:1px solid #afbecd;border-radius:9px;padding:12px;line-height:1.9;resize:vertical;font:inherit}
+#vdk .vd-tokens{display:flex;flex-wrap:wrap;gap:6px}
+#vdk .vd-layout .vd-tokens button{font-size:12px;min-height:32px;padding:2px 8px}
+#vdk .vd-sms{background:#e8f6f1;color:#15493f;border-radius:12px;padding:14px;margin-bottom:12px}
+#vdk .vd-sms output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px}
 #vdk .vd-notices > .wp-header-end{margin:0;border:0;height:0}
 #vdk .vd-notices > :is(.notice,.updated,.error){margin:12px 0 0;overflow-wrap:anywhere}

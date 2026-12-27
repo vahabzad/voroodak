@@ -13,8 +13,23 @@
   root.querySelectorAll('[data-open]').forEach(el => el.onclick = () => show(el.dataset.open));
   form.addEventListener('invalid',e => show(e.target.closest('[data-view]').dataset.view),true);
   const preview = get('.bbl');
+  const sms = fields.sms_text, sample = get('.vd-sms output');
+  root.querySelectorAll('[data-token]').forEach(btn => btn.onclick = () => {
+    sms.setRangeText(btn.dataset.token, sms.selectionStart, sms.selectionEnd, 'end');
+    sms.focus();
+    changed();
+  });
+  function paintSms() {
+    const direct = fields.method.value === 'direct';
+    root.querySelectorAll('[data-method]').forEach(el => el.hidden = el.dataset.method !== fields.method.value);
+    sms.setCustomValidity(direct && !sms.value.includes('{code}') ? 'کد ورود را به متن اضافه کنید.' : '');
+    fields.sender.pattern = direct ? '[+]?[0-9۰-۹٠-٩]+' : '.*';
+    const values = {code:'123456',site:sample.dataset.site,seconds:fields.ttl.value};
+    sample.textContent = sms.value.replace(/\{(code|site|seconds)\}/g, (_, key) => values[key]);
+  }
   let pin = false;
   function paint() {
+    paintSms();
     preview.className = 'bbl bbl-' + fields.theme.value;
     preview.style.setProperty('--accent',fields.color.value);
     get('.bbl h2').textContent = pin ? 'تأیید شماره موبایل' : fields.title.value;

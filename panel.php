@@ -23,7 +23,10 @@ $count=(int)$wpdb->get_var("SELECT COUNT(DISTINCT user_id) FROM $wpdb->usermeta 
 <input type="hidden" name="tab" value="<?= esc_attr($tab) ?>">
 <section data-view="gateway">
 <h2>اتصال به کاوه‌نگار</h2>
-<p>یک الگوی اعتبارسنجی با متغیر <code>%token</code> بسازید. پس از تأیید الگو، نام آن را وارد کنید. <a href="https://kavenegar.com/rest.html" target="_blank" rel="noopener">راهنمای سرویس ↗</a></p>
+<label>روش ارسال<select name="method">
+<option value="lookup" <?php selected($s['method'],'lookup'); ?>>الگوی اعتبارسنجی کاوه‌نگار</option>
+<option value="direct" <?php selected($s['method'],'direct'); ?>>ارسال مستقیم با متن دلخواه</option>
+</select></label>
 <?php if (defined('VOROODAK_KAVENEGAR_KEY')): ?>
 <p>کلید از wp-config.php خوانده می‌شود.</p>
 <?php else: ?>
@@ -31,7 +34,23 @@ $count=(int)$wpdb->get_var("SELECT COUNT(DISTINCT user_id) FROM $wpdb->usermeta 
 <?php if($s['key']): ?><label><input type="checkbox" name="clear"> حذف کلید ذخیره‌شده</label><?php endif; ?>
 <p>برای نگهداری کلید خارج از پایگاه داده از ثابت <code>VOROODAK_KAVENEGAR_KEY</code> استفاده کنید.</p>
 <?php endif; ?>
+<div data-method="lookup">
+<p>در کاوه‌نگار یک الگوی اعتبارسنجی با متغیر <code>%token</code> بسازید.</p>
 <label>نام الگوی تأییدشده<input name="template" dir="ltr" value="<?= esc_attr($s['template']) ?>" placeholder="verify"></label>
+</div>
+<div data-method="direct">
+<label>خط فرستنده (اختیاری)<input name="sender" dir="ltr" type="tel" value="<?= esc_attr($s['sender']) ?>" placeholder="1000…"></label>
+<p>اگر این فیلد خالی باشد، کاوه‌نگار از خط پیش‌فرض حساب استفاده می‌کند.</p>
+<label>متن پیامک<textarea name="sms_text" rows="4" dir="auto"><?= esc_textarea($s['sms_text']) ?></textarea></label>
+<div class="vd-tokens">
+<?php foreach(['{code}'=>'کد ورود (ضروری)','{site}'=>'نام سایت','{seconds}'=>'اعتبار به ثانیه'] as $tag=>$label): ?>
+<button type="button" class="button" data-token="<?= esc_attr($tag) ?>"><?= esc_html($label) ?></button>
+<?php endforeach; ?>
+</div>
+<p>برای درج متغیر در متن، روی دکمهٔ آن بزنید.</p>
+<div class="vd-sms"><strong>نمونه پیامک</strong><output dir="auto" data-site="<?= esc_attr(wp_specialchars_decode(get_bloginfo('name'),ENT_QUOTES)) ?>"></output></div>
+</div>
+<a href="https://kavenegar.com/rest.html" target="_blank" rel="noopener">راهنمای سرویس ↗</a>
 <?php if($last=get_option('bbl_error')): ?><p>آخرین خطای ارسال عمومی در <?= esc_html(wp_date('Y/m/d H:i',$last[1])) ?><br><?= esc_html(gateway_error($last[0])) ?></p><?php endif; ?>
 </section>
 <section data-view="access">
@@ -75,7 +94,7 @@ $count=(int)$wpdb->get_var("SELECT COUNT(DISTINCT user_id) FROM $wpdb->usermeta 
 <button class="button" name="check" formnovalidate>بررسی اتصال بدون ارسال پیامک</button>
 <label>شماره گیرنده<input dir="ltr" type="tel" name="receptor" placeholder="09xxxxxxxxx" required></label>
 <button class="button" name="test">ارسال پیامک آزمایشی</button>
-<p>هزینه یک پیامک از حساب شما کسر می‌شود. این کد برای ورود معتبر نیست.</p></form>
+<p>ارسال آزمایشی هزینه دارد. متن طولانی ممکن است چند پیامک حساب شود. کد آزمایشی برای ورود معتبر نیست.</p></form>
 </section>
 <section data-view="import">
 <h2>انتقال از DIGITS</h2>

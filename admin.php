@@ -5,8 +5,8 @@ add_action('admin_menu',function(){
     $hook=add_menu_page('ورودک','ورودک','manage_options','voroodak',__NAMESPACE__.'\panel','dashicons-smartphone',81);
     add_action('load-'.$hook,function(){
         wp_enqueue_media();
-        wp_enqueue_style('voroodak-admin',plugins_url('admin.css',__FILE__),[],'1.0.1');
-        wp_enqueue_script('voroodak-admin',plugins_url('admin.js',__FILE__),[],'1.0',true);
+        wp_enqueue_style('voroodak-admin',plugins_url('admin.css',__FILE__),[],'1.1.0');
+        wp_enqueue_script('voroodak-admin',plugins_url('admin.js',__FILE__),[],'1.1.0',true);
     });
 });
 const LIMITS = [
@@ -41,12 +41,16 @@ function save_settings() {
     if ($s['redirect_login'] && (!$s['page'] || get_post_status($s['page'])!=='publish')) return 'برای تغییر لینک ورود، یک برگه منتشرشده انتخاب کنید.';
     $s['color']=sanitize_hex_color(field('color')) ?: DEFAULTS['color'];
     if (!$s['title']) return 'عنوان فرم را وارد کنید.';
-    if ($s['enabled'] && (!$s['key'] || !$s['template'])) return 'برای فعال‌سازی، کلید و نام الگو لازم است.';
+    $s['method']=field('method')==='direct'?'direct':'lookup';
+    $s['sender']=digits(field('sender'));
+    $s['sms_text']=sanitize_textarea_field(field('sms_text'));
+    if ($s['enabled'] && sms_error($s)) return sms_error($s);
     if (defined('VOROODAK_KAVENEGAR_KEY')) unset($s['key']);
     if (!update_option('bbl_settings',$s,false) && get_option('bbl_settings')!=$s) return 'ذخیره ممکن نشد.';
     return '';
 }
 function gateway_error($status) {
+    if ($status===412) return 'خطای ۴۱۲ · شماره خط فرستنده معتبر نیست.';
     if ($status===416) return 'خطای ۴۱۶ · IP خروجی سرور وردپرس در فهرست مجاز کاوه‌نگار نیست. تنظیمات دسترسی کلید را بررسی کنید.';
     return $status===-1?'ارتباط با کاوه‌نگار برقرار نشد.':'کد خطای کاوه‌نگار '.(int)$status;
 }
@@ -73,8 +77,8 @@ function panel() {
         } elseif (isset($_POST['test'])) {
             $s=settings();
             $phone=mobile(field('receptor'));
-            $error='شماره، کلید و نام الگوی ذخیره‌شده را بررسی کنید.';
-            if ($phone && $s['key'] && $s['template']) {
+            $error=sms_error($s) ?: 'شماره گیرنده را بررسی کنید.';
+            if ($phone && !sms_error($s)) {
                 $error='برای ارسال آزمایشی یک دقیقه صبر کنید.';
                 if (quota('admin-test',1,60)) {
                     $status=deliver($phone,(string)random_int(100000,999999),$s);
