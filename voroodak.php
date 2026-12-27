@@ -2,7 +2,7 @@
 /**
  * Plugin Name: ورودک | ورود پیامکی
  * Description: ورود و عضویت یک‌مرحله‌ای با شماره ایران و اعتبارسنجی کاوه‌نگار
- * Version: 1.0.0
+ * Version: 1.0.1
  * Requires at least: 5.9
  * Requires PHP: 7.4
  */

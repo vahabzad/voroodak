@@ -5,7 +5,7 @@ add_action('admin_menu',function(){
     $hook=add_menu_page('ورودک','ورودک','manage_options','voroodak',__NAMESPACE__.'\panel','dashicons-smartphone',81);
     add_action('load-'.$hook,function(){
         wp_enqueue_media();
-        wp_enqueue_style('voroodak-admin',plugins_url('admin.css',__FILE__),[],'1.0');
+        wp_enqueue_style('voroodak-admin',plugins_url('admin.css',__FILE__),[],'1.0.1');
         wp_enqueue_script('voroodak-admin',plugins_url('admin.js',__FILE__),[],'1.0',true);
     });
 });

@@ -6,9 +6,12 @@ $tab=isset($tabs[field('tab')])?field('tab'):'gateway';
 $count=(int)$wpdb->get_var("SELECT COUNT(DISTINCT user_id) FROM $wpdb->usermeta WHERE meta_key='_bbl_mobile'");
 ?>
 <div class="wrap" id="vdk" dir="rtl" data-tab="<?= esc_attr($tab) ?>">
-<header><div><h1><span class="dashicons dashicons-smartphone"></span> ورودک</h1><p>ورود و عضویت با شماره موبایل</p></div>
+<header class="vd-header"><div><h1><span class="dashicons dashicons-smartphone"></span> ورودک</h1><p>ورود و عضویت با شماره موبایل</p></div>
 <strong class="<?= ready()?'on':'' ?>"><?= ready()?'● فرم فعال است':'○ فرم غیرفعال است' ?></strong></header>
+<div class="vd-notices">
+<hr class="wp-header-end">
 <?php settings_errors('bbl'); ?>
+</div>
 <nav aria-label="تنظیمات ورودک">
 <?php foreach($tabs as $id=>[$label,$icon]): ?>
 <button type="button" data-open="<?= $id ?>"><span class="dashicons dashicons-<?= $icon ?>"></span><?= esc_html($label) ?></button>
