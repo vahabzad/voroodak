@@ -20,10 +20,13 @@
     changed();
   });
   function paintSms() {
-    const direct = fields.method.value === 'direct';
-    root.querySelectorAll('[data-method]').forEach(el => el.hidden = el.dataset.method !== fields.method.value);
+    const mode = fields.namedItem('method').value;
+    const direct = mode !== 'lookup';
+    root.querySelectorAll('[data-method]').forEach(el => el.hidden = !el.dataset.method.split(' ').includes(mode));
     sms.setCustomValidity(direct && !sms.value.includes('{code}') ? 'کد ورود را به متن اضافه کنید.' : '');
-    fields.sender.pattern = direct ? '[+]?[0-9۰-۹٠-٩]+' : '.*';
+    fields.sender.required = mode === 'custom';
+    fields.sender.pattern = mode === 'custom' ? '[+]?[0-9۰-۹٠-٩]+' : '.*';
+    fields.template.required = mode === 'lookup';
     const values = {code:'123456',site:sample.dataset.site,seconds:fields.ttl.value};
     sample.textContent = sms.value.replace(/\{(code|site|seconds)\}/g, (_, key) => values[key]);
   }
@@ -49,6 +52,8 @@
   }
   function changed() {
     paint();
+    get('[data-unsaved]').hidden = false;
+    get('[name=check]').disabled = get('[name=test]').disabled = true;
     get('.vd-save span').textContent = 'تغییرات ذخیره نشده';
   }
   form.oninput = changed;

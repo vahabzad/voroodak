@@ -5,8 +5,8 @@ add_action('admin_menu',function(){
     $hook=add_menu_page('ورودک','ورودک','manage_options','voroodak',__NAMESPACE__.'\panel','dashicons-smartphone',81);
     add_action('load-'.$hook,function(){
         wp_enqueue_media();
-        wp_enqueue_style('voroodak-admin',plugins_url('admin.css',__FILE__),[],'1.1.0');
-        wp_enqueue_script('voroodak-admin',plugins_url('admin.js',__FILE__),[],'1.1.0',true);
+        wp_enqueue_style('voroodak-admin',plugins_url('admin.css',__FILE__),[],'1.2.0');
+        wp_enqueue_script('voroodak-admin',plugins_url('admin.js',__FILE__),[],'1.2.0',true);
     });
 });
 const LIMITS = [
@@ -41,7 +41,8 @@ function save_settings() {
     if ($s['redirect_login'] && (!$s['page'] || get_post_status($s['page'])!=='publish')) return 'برای تغییر لینک ورود، یک برگه منتشرشده انتخاب کنید.';
     $s['color']=sanitize_hex_color(field('color')) ?: DEFAULTS['color'];
     if (!$s['title']) return 'عنوان فرم را وارد کنید.';
-    $s['method']=field('method')==='direct'?'direct':'lookup';
+    $s['method']=field('method');
+    if (!in_array($s['method'],['default','custom','lookup'],true)) return 'روش ارسال را انتخاب کنید.';
     $s['sender']=digits(field('sender'));
     $s['sms_text']=sanitize_textarea_field(field('sms_text'));
     if ($s['enabled'] && sms_error($s)) return sms_error($s);
@@ -49,10 +50,40 @@ function save_settings() {
     if (!update_option('bbl_settings',$s,false) && get_option('bbl_settings')!=$s) return 'ذخیره ممکن نشد.';
     return '';
 }
-function gateway_error($status) {
-    if ($status===412) return 'خطای ۴۱۲ · شماره خط فرستنده معتبر نیست.';
-    if ($status===416) return 'خطای ۴۱۶ · IP خروجی سرور وردپرس در فهرست مجاز کاوه‌نگار نیست. تنظیمات دسترسی کلید را بررسی کنید.';
-    return $status===-1?'ارتباط با کاوه‌نگار برقرار نشد.':'کد خطای کاوه‌نگار '.(int)$status;
+function gateway_error($status,$detail='') {
+    $map = [
+        401=>'خطای ۴۰۱ · حساب کاوه‌نگار غیرفعال است.',
+        403=>'خطای ۴۰۳ · کلید API معتبر نیست.',
+        407=>'خطای ۴۰۷ · دسترسی به این متد برای کلید فعال نیست.',
+        411=>'خطای ۴۱۱ · شماره گیرنده معتبر نیست.',
+        412=>'خطای ۴۱۲ · خط فرستنده نامعتبر است. خط پیش‌فرض حساب کاوه‌نگار را تنظیم کنید یا در حالت «خط اختصاصی» شماره یک خط فعال را وارد کنید.',
+        413=>'خطای ۴۱۳ · متن پیامک خالی یا بیش از حد مجاز طولانی است.',
+        416=>'خطای ۴۱۶ · IP خروجی سرور وردپرس در فهرست مجاز کاوه‌نگار نیست. تنظیمات دسترسی کلید را بررسی کنید.',
+        418=>'خطای ۴۱۸ · اعتبار حساب کاوه‌نگار کافی نیست.',
+        422=>'خطای ۴۲۲ · متن پیامک شامل کاراکتر نامناسب است.',
+        424=>'خطای ۴۲۴ · الگو در این حساب پیدا نشد. نام دقیق الگوی تأییدشده را وارد کنید.',
+        426=>'خطای ۴۲۶ · استفاده از این روش نیازمند سرویس پیشرفته در کاوه‌نگار است.',
+        427=>'خطای ۴۲۷ · دسترسی این حساب به خط فرستنده را بررسی کنید.',
+    ];
+    if ($status===-2 && $detail!=='') return $detail;
+    $text = $map[$status] ?? ($status===-1?'ارتباط با کاوه‌نگار برقرار نشد.':'کد خطای کاوه‌نگار '.(int)$status);
+    return $detail!=='' ? $text.' (پاسخ سرویس: '.$detail.')' : $text;
+}
+function check_connection($s) {
+    if (!$s['key']) return ['error'=>'ابتدا کلید را ذخیره کنید.'];
+    $check_sender=$s['method']==='default';
+    $endpoint=$check_sender?'config':'info';
+    $res=kavenegar($s['key'],'/account/'.$endpoint.'.json');
+    if ($res['status']!==200) return ['error'=>gateway_error($res['status'],$res['message'])];
+    $entries=$res['entries'];
+    $config=is_array($entries) && isset($entries[0]) && is_array($entries[0]) ? $entries[0] : (is_array($entries) ? $entries : []);
+    if ($check_sender && empty($config['defaultsender'])) {
+        return ['error'=>'اتصال به کاوه‌نگار برقرار است، اما در تنظیمات حساب کاوه‌نگار خط پیش‌فرض (defaultsender) خالی است. در پنل کاوه‌نگار یک خط پیش‌فرض تنظیم کنید، یا شماره خط را در حالت «خط اختصاصی» وارد کنید، یا از «الگوی اعتبارسنجی» استفاده کنید.'];
+    }
+    if ($err=sms_error($s)) return ['error'=>$err];
+    $msg='اتصال به حساب برقرار است.';
+    if ($check_sender) $msg.=' خط پیش‌فرض حساب: '.$config['defaultsender'].' ·';
+    return ['error'=>'','message'=>$msg.' برای تأیید نهایی، پیامک آزمایشی بفرستید.'];
 }
 function panel() {
     global $wpdb;
@@ -66,27 +97,26 @@ function panel() {
             $message=sprintf('%d شماره تازه منتقل شد. اطلاعات قبلی محفوظ است.',(int)$count);
         } elseif (isset($_POST['check'])) {
             $s=settings();
-            $error='ابتدا کلید را ذخیره کنید.';
-            if ($s['key']) {
-                $response=wp_remote_post('https://api.kavenegar.com/v1/'.rawurlencode($s['key']).'/account/info.json',['redirection'=>0,'timeout'=>10]);
-                $data=json_decode(wp_remote_retrieve_body($response),true);
-                $status=(int)($data['return']['status'] ?? -1);
-                $error=$status===200?'':gateway_error($status);
-                $message='ارتباط با حساب کاوه‌نگار برقرار است. هنوز ارسال پیامک آزمایش نشده است.';
-            }
+            $check=check_connection($s);
+            $error=$check['error'];
+            $message=$check['message'] ?? '';
         } elseif (isset($_POST['test'])) {
             $s=settings();
             $phone=mobile(field('receptor'));
             $error=sms_error($s) ?: 'شماره گیرنده را بررسی کنید.';
             if ($phone && !sms_error($s)) {
-                $error='برای ارسال آزمایشی یک دقیقه صبر کنید.';
-                if (quota('admin-test',1,60)) {
-                    $status=deliver($phone,(string)random_int(100000,999999),$s);
-                    $error=$status===200?'':gateway_error($status);
+                $error='در یک دقیقه حداکثر ۵ پیامک آزمایشی می‌توان فرستاد.';
+                if (quota('admin-test',5,60)) {
+                    $result=deliver($phone,(string)random_int(100000,999999),$s);
+                    $error=$result['status']===200?'':gateway_error($result['status'],$result['message']);
                     $message='کاوه‌نگار درخواست آزمایشی را پذیرفت. دریافت پیامک را روی گوشی بررسی کنید.';
                 }
             }
         } else $error=save_settings();
+        if (isset($_POST['check']) || isset($_POST['test'])) {
+            $report=['text'=>$error ?: $message,'error'=>(bool)$error,'time'=>time()];
+            update_option('voroodak_test_result',$report,false);
+        }
         add_settings_error('bbl','result',esc_html($error ?: $message),$error?'error':'success');
     }
     $s=settings();

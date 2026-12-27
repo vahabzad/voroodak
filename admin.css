@@ -17,7 +17,14 @@
 #vdk .vd-layout section h2{margin:0 0 16px;font-size:17px}
 #vdk .vd-layout section p{color:#56667a;font-size:13px;line-height:2}
 #vdk .vd-layout section label{display:block;margin:16px 0 8px;font-weight:600}
-#vdk .vd-layout section input:not([type=checkbox]),#vdk .vd-layout section select{display:block;width:100%;max-width:none;min-height:44px;border:1px solid #afbecd;border-radius:9px;margin-top:6px}
+#vdk .vd-layout section input:not([type=checkbox],[type=radio]),#vdk .vd-layout section select{display:block;width:100%;max-width:none;min-height:44px;border:1px solid #afbecd;border-radius:9px;margin-top:6px}
+#vdk .vd-methods{min-width:0;margin:0;padding:0;border:0}
+#vdk .vd-methods legend{font-weight:700}
+#vdk .vd-layout .vd-methods label{display:flex;gap:10px;align-items:flex-start;margin:8px 0;padding:12px;border:1px solid #c9d4df;border-radius:12px;cursor:pointer}
+#vdk .vd-methods label:has(:checked){background:#e8f6f1;border-color:#08786b;color:#075d59}
+#vdk .vd-methods input{flex:none;margin:4px 0 0;accent-color:#08786b}
+#vdk .vd-methods input:checked::before{background:#08786b}
+#vdk .vd-methods small{display:block;color:#46596c;font-size:12px;font-weight:400}
 #vdk .vd-layout section input[type=checkbox]{margin-left:10px}
 #vdk .vd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 16px}
 #vdk .vd-layout .button{border-radius:9px;min-height:40px;padding:4px 14px;white-space:normal;color:#075d59;border-color:#96bcb6;background:white}

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: ورودک | ورود پیامکی
  * Description: ورود و عضویت یک‌مرحله‌ای با شماره ایران و اعتبارسنجی کاوه‌نگار
- * Version: 1.1.0
+ * Version: 1.2.0
  * Requires at least: 5.9
  * Requires PHP: 7.4
  */
@@ -19,7 +19,7 @@ add_filter('plugin_action_links_'.plugin_basename(__FILE__),function($actions){
 
 const DEFAULTS = [
     'enabled'=>0, 'signup'=>1, 'remember'=>0, 'key'=>'', 'template'=>'',
-    'method'=>'lookup', 'sender'=>'', 'sms_text'=>"کد ورود به {site}‎: {code}\nاعتبار کد {seconds} ثانیه",
+    'method'=>'default', 'sender'=>'', 'sms_text'=>"کد ورود به {site}: {code}\nاعتبار کد {seconds} ثانیه",
     'ttl'=>120, 'delay'=>60, 'tries'=>5, 'phone_limit'=>5, 'ip_limit'=>20, 'daily'=>300,
     'title'=>'ورود یا عضویت', 'description'=>'شماره موبایل خود را وارد کنید تا کد تأیید برایتان پیامک شود.',
     'color'=>'#245aca', 'theme'=>'dark', 'terms'=>'', 'destination'=>'/',
@@ -27,16 +27,20 @@ const DEFAULTS = [
 ];
 
 function settings() {
-    $s = array_merge(DEFAULTS, get_option('bbl_settings', []));
+    $saved = get_option('bbl_settings', []);
+    $s = array_merge(DEFAULTS, $saved);
+    // Preserve the effective delivery mode of older installations.
+    if ($s['method']==='direct') $s['method']=$s['sender']===''?'default':'custom';
+    if (!isset($saved['method']) && !empty($saved['template'])) $s['method']='lookup';
     if (defined('VOROODAK_KAVENEGAR_KEY')) $s['key'] = VOROODAK_KAVENEGAR_KEY;
     return $s;
 }
 function sms_error($s) {
     if (!$s['key']) return 'کلید کاوه‌نگار را وارد کنید.';
-    if ($s['method']==='direct') {
+    if (in_array($s['method'],['default','custom'],true)) {
         if (strpos($s['sms_text'],'{code}')===false) return 'متن پیامک باید شامل {code} باشد.';
-        if ($s['sender']!=='' && !preg_match('/^\+?[0-9]+$/D',$s['sender'])) return 'شماره خط فرستنده را بررسی کنید.';
-    } elseif (!$s['template']) return 'نام الگوی تأییدشده را وارد کنید.';
+        if ($s['method']==='custom' && !preg_match('/^\+?[0-9]+$/D',$s['sender'])) return 'شماره خط اختصاصی را وارد کنید.';
+    } elseif ($s['method']!=='lookup' || !$s['template']) return 'نام الگوی تأییدشده را وارد کنید.';
     return '';
 }
 function ready() {
@@ -114,25 +118,36 @@ function quota($name,$limit,$seconds) {
     $count = $wpdb->get_var($wpdb->prepare('SELECT hits FROM '.table().' WHERE id=%s',$id));
     return $count !== null && (int)$count <= $limit;
 }
+function kavenegar($key,$path,$params=null) {
+    $url = 'https://api.kavenegar.com/v1/'.rawurlencode($key).$path;
+    $args = ['timeout'=>10,'redirection'=>0];
+    if ($params===null) {
+        $res = wp_remote_get($url,$args);
+    } else {
+        $args['body'] = $params;
+        $res = wp_remote_post($url,$args);
+    }
+    if (is_wp_error($res)) return ['status'=>-1,'message'=>$res->get_error_message(),'entries'=>null];
+    $http = (int)wp_remote_retrieve_response_code($res);
+    $body = json_decode(wp_remote_retrieve_body($res),true);
+    $status = (int)($body['return']['status'] ?? 0);
+    $message = is_string($body['return']['message'] ?? null) ? trim($body['return']['message']) : '';
+    if ($status===200 && $http!==200) return ['status'=>-1,'message'=>"HTTP $http",'entries'=>null];
+    return ['status'=>$status ?: -1,'message'=>$message ?: ($http && $http!==200 ? "HTTP $http" : ''),'entries'=>$body['entries'] ?? null];
+}
 function deliver($phone,$code,$s) {
-    if (sms_error($s)) return -2;
-    if ($s['method']==='direct') {
+    if ($err=sms_error($s)) return ['status'=>-2,'message'=>$err];
+    if ($s['method']!=='lookup') {
         $path='/sms/send.json';
         $text=strtr($s['sms_text'],['{code}'=>$code,'{site}'=>wp_specialchars_decode(get_bloginfo('name'),ENT_QUOTES),'{seconds}'=>(string)$s['ttl']]);
+        $text=preg_replace('/[\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u','',$text) ?? $text;
         $params=['receptor'=>$phone,'message'=>$text];
-        if ($s['sender']!=='') $params['sender']=$s['sender'];
+        if ($s['method']==='custom') $params['sender']=$s['sender'];
     } else {
         $path='/verify/lookup.json';
         $params=['receptor'=>$phone,'template'=>$s['template'],'token'=>$code,'type'=>'sms'];
     }
-    $res = wp_remote_post('https://api.kavenegar.com/v1/'.rawurlencode($s['key']).$path,[
-        'timeout'=>10,'redirection'=>0,'body'=>$params
-    ]);
-    if (is_wp_error($res)) return -1;
-    $body = json_decode(wp_remote_retrieve_body($res),true);
-    $status = (int)($body['return']['status'] ?? 0);
-    if ($status===200 && wp_remote_retrieve_response_code($res)!==200) return -1;
-    return $status ?: -1;
+    return kavenegar($s['key'],$path,$params);
 }
 function issue($phone,$s,$ip) {
     if (!quota('ip'.$ip,$s['ip_limit'],3600) || !quota('wait'.$phone,1,$s['delay'])
@@ -140,9 +155,9 @@ function issue($phone,$s,$ip) {
         return 'تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کنید.';
     $code = (string)random_int(100000,999999);
     $ticket = bin2hex(random_bytes(24));
-    $status = deliver($phone,$code,$s);
-    if ($status!==200) {
-        update_option('bbl_error',[$status,time()],false);
+    $result = deliver($phone,$code,$s);
+    if ($result['status']!==200) {
+        update_option('bbl_error',[$result['status'],time(),$result['message']],false);
         return 'ارسال پیامک انجام نشد. کمی بعد دوباره تلاش کنید.';
     }
     global $wpdb;

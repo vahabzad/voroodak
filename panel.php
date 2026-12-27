@@ -12,6 +12,11 @@ $count=(int)$wpdb->get_var("SELECT COUNT(DISTINCT user_id) FROM $wpdb->usermeta 
 <hr class="wp-header-end">
 <?php settings_errors('bbl'); ?>
 </div>
+<?php if (!ready()): ?>
+<div class="notice notice-warning inline"><p>فرم ورود خاموش است. پس از آزمایش سرویس، در بخش «ورود و عضویت» گزینه «فعال‌سازی ورود پیامکی» را روشن و ذخیره کنید.</p></div>
+<?php elseif ($s['page'] && get_post_status($s['page'])==='publish'): ?>
+<p>فرم فقط به مهمانان نمایش داده می‌شود. <a href="<?= esc_url(get_permalink($s['page'])) ?>" target="_blank" rel="noopener">برگه ورود</a> را در پنجره خصوصی مرورگر باز کنید.</p>
+<?php endif; ?>
 <nav aria-label="تنظیمات ورودک">
 <?php foreach($tabs as $id=>[$label,$icon]): ?>
 <button type="button" data-open="<?= $id ?>"><span class="dashicons dashicons-<?= $icon ?>"></span><?= esc_html($label) ?></button>
@@ -23,10 +28,16 @@ $count=(int)$wpdb->get_var("SELECT COUNT(DISTINCT user_id) FROM $wpdb->usermeta 
 <input type="hidden" name="tab" value="<?= esc_attr($tab) ?>">
 <section data-view="gateway">
 <h2>اتصال به کاوه‌نگار</h2>
-<label>روش ارسال<select name="method">
-<option value="lookup" <?php selected($s['method'],'lookup'); ?>>الگوی اعتبارسنجی کاوه‌نگار</option>
-<option value="direct" <?php selected($s['method'],'direct'); ?>>ارسال مستقیم با متن دلخواه</option>
-</select></label>
+<fieldset class="vd-methods"><legend>روش ارسال</legend>
+<?php foreach ([
+    'default'=>['خط پیش‌فرض کاوه‌نگار','متن را در ورودک بنویسید. خط ارسال در حساب کاوه‌نگار تعیین می‌شود.'],
+    'custom'=>['خط اختصاصی','متن و شماره خط فرستنده را در ورودک تعیین کنید.'],
+    'lookup'=>['الگوی اعتبارسنجی','کاوه‌نگار متن الگوی تأییدشده را ارسال و خط را انتخاب می‌کند.'],
+] as $mode=>[$title,$hint]): ?>
+<label><input type="radio" name="method" value="<?= esc_attr($mode) ?>" <?php checked($s['method'],$mode); ?>>
+<span><?= esc_html($title) ?><small><?= esc_html($hint) ?></small></span></label>
+<?php endforeach; ?>
+</fieldset>
 <?php if (defined('VOROODAK_KAVENEGAR_KEY')): ?>
 <p>کلید از wp-config.php خوانده می‌شود.</p>
 <?php else: ?>
@@ -38,9 +49,10 @@ $count=(int)$wpdb->get_var("SELECT COUNT(DISTINCT user_id) FROM $wpdb->usermeta 
 <p>در کاوه‌نگار یک الگوی اعتبارسنجی با متغیر <code>%token</code> بسازید.</p>
 <label>نام الگوی تأییدشده<input name="template" dir="ltr" value="<?= esc_attr($s['template']) ?>" placeholder="verify"></label>
 </div>
-<div data-method="direct">
-<label>خط فرستنده (اختیاری)<input name="sender" dir="ltr" type="tel" value="<?= esc_attr($s['sender']) ?>" placeholder="1000…"></label>
-<p>اگر این فیلد خالی باشد، کاوه‌نگار از خط پیش‌فرض حساب استفاده می‌کند.</p>
+<div data-method="custom">
+<label>شماره خط اختصاصی<input name="sender" dir="ltr" type="tel" value="<?= esc_attr($s['sender']) ?>" placeholder="1000…"></label>
+</div>
+<div data-method="default custom">
 <label>متن پیامک<textarea name="sms_text" rows="4" dir="auto"><?= esc_textarea($s['sms_text']) ?></textarea></label>
 <div class="vd-tokens">
 <?php foreach(['{code}'=>'کد ورود (ضروری)','{site}'=>'نام سایت','{seconds}'=>'اعتبار به ثانیه'] as $tag=>$label): ?>
@@ -51,7 +63,7 @@ $count=(int)$wpdb->get_var("SELECT COUNT(DISTINCT user_id) FROM $wpdb->usermeta 
 <div class="vd-sms"><strong>نمونه پیامک</strong><output dir="auto" data-site="<?= esc_attr(wp_specialchars_decode(get_bloginfo('name'),ENT_QUOTES)) ?>"></output></div>
 </div>
 <a href="https://kavenegar.com/rest.html" target="_blank" rel="noopener">راهنمای سرویس ↗</a>
-<?php if($last=get_option('bbl_error')): ?><p>آخرین خطای ارسال عمومی در <?= esc_html(wp_date('Y/m/d H:i',$last[1])) ?><br><?= esc_html(gateway_error($last[0])) ?></p><?php endif; ?>
+<?php if($last=get_option('bbl_error')): ?><p>آخرین خطای ارسال عمومی در <?= esc_html(wp_date('Y/m/d H:i',$last[1])) ?><br><?= esc_html(gateway_error($last[0],$last[2] ?? '')) ?></p><?php endif; ?>
 </section>
 <section data-view="access">
 <h2>ورود و عضویت</h2>
@@ -89,6 +101,12 @@ $count=(int)$wpdb->get_var("SELECT COUNT(DISTINCT user_id) FROM $wpdb->usermeta 
 </form>
 <section data-view="gateway">
 <h2>آزمایش سرویس</h2>
+<?php if ($report=get_option('voroodak_test_result')): ?>
+<div class="notice inline <?= $report['error']?'notice-error':'notice-success' ?>" role="status">
+<p><strong>آخرین بررسی · <?= esc_html(wp_date('Y/m/d H:i',$report['time'])) ?></strong><br><?= esc_html($report['text']) ?></p>
+</div>
+<?php endif; ?>
+<p data-unsaved hidden>قبل از آزمایش، تغییرات بالا را ذخیره کنید.</p>
 <p>آزمایش با اطلاعات ذخیره‌شده انجام می‌شود. بررسی اتصال هزینه ندارد.</p>
 <form method="post"><?php wp_nonce_field('bbl_config'); ?>
 <button class="button" name="check" formnovalidate>بررسی اتصال بدون ارسال پیامک</button>
