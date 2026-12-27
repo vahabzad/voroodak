@@ -1,0 +1,35 @@
+#vdk{max-width:1180px;margin:26px auto;padding:0 16px;color:#192638;line-height:1.9}
+#vdk [hidden]{display:none!important}
+#vdk header,#vdk nav,#vdk .vd-caption,#vdk .vd-save{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#vdk header{padding:24px 28px;background:linear-gradient(110deg,#124954,#142642 68%);color:white;border-radius:20px}
+#vdk header h1{color:white;font-weight:800;font-size:25px;padding:0}
+#vdk header .dashicons{color:#71e6ce;font-size:28px;margin-left:12px}
+#vdk header p{color:#ccdae5;margin:6px 0 0}
+#vdk header strong{border-radius:24px;color:#ffe1a3;background:#ffffff14;padding:6px 14px}
+#vdk header strong.on{color:#77f2c7}
+#vdk nav{justify-content:flex-start;gap:4px;padding:6px;background:white;border-radius:14px;margin:18px 0}
+#vdk nav button{cursor:pointer;flex:auto;background:none;border:0;border-radius:10px;font:inherit;font-weight:600;color:#556275;padding:10px}
+#vdk nav .dashicons{margin-left:7px;vertical-align:middle}
+#vdk nav button:hover{background:#f2f6fa}
+#vdk nav [aria-pressed=true]{color:#085f59;background:#def6ef}
+#vdk .vd-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(355px,1fr);gap:22px}
+#vdk section,#vdk .vd-preview{border:1px solid #dfe5eb;background:white;border-radius:18px;padding:24px;margin:0 0 16px}
+#vdk section h2{margin:0 0 16px;font-size:17px}
+#vdk section p{color:#56667a;font-size:13px;line-height:2}
+#vdk section label{display:block;margin:16px 0 8px;font-weight:600}
+#vdk section input:not([type=checkbox]),#vdk section select{display:block;width:100%;max-width:none;min-height:44px;border:1px solid #afbecd;border-radius:9px;margin-top:6px}
+#vdk section input[type=checkbox]{margin-left:10px}
+#vdk .vd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 16px}
+#vdk .button{border-radius:9px;min-height:40px;padding:4px 14px;white-space:normal;color:#075d59;border-color:#96bcb6;background:white}
+#vdk .button-primary{background:#08786b;color:white;border-color:#08786b}
+#vdk .button:hover{filter:brightness(.93)}
+#vdk .vd-save{margin-bottom:20px;color:#895517}
+#vdk .vd-preview{background:#e2e8ef;padding:18px}
+#vdk .vd-caption{font-weight:bold;margin:0 4px 12px}
+#vdk .bbl{margin:0 auto;padding:24px}
+#vdk .bbl input:focus{border-color:var(--link)}
+#vdk .bbl input{background:#00000008;color:var(--ink)}
+#vdk .bbl h2{color:inherit}
+#vdk .bbl p{font-size:14px}
+#vdk .bbl label{cursor:default}
+@media(max-width:1050px){#vdk .vd-layout{grid-template-columns:1fr}#vdk{padding:0 6px}#vdk section{padding:18px}#vdk .vd-preview{padding:10px}#vdk .bbl{padding:18px}}
